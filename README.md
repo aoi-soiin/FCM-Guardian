@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/public/guardian.png" width="92" alt="FCM Guardian"></p>
+<p align="center"><img src="docs/public/guardian-v2.png" width="92" alt="FCM Guardian"></p>
 
 # FCM Guardian
 
@@ -8,11 +8,11 @@
 
 > **Beta 测试中** · 主要验证环境为小米 17 国行、HyperOS 4 和 Android 17。其他机型的系统接口可能不同。FCM 在线不代表每条推送都会送达。
 
-![连接状态和智能休息设置示意](https://github.com/aoi-soiin/FCM-Guardian/raw/refs/heads/main/docs/public/preview.png)
+![连接状态和智能休息设置示意](https://github.com/aoi-soiin/FCM-Guardian/raw/refs/heads/main/docs/public/preview-v2.png)
 
 <sub>界面示意 · 使用示例数据，实际布局随设备和字体大小变化。</sub>
 
-[单独查看预览图](https://github.com/aoi-soiin/FCM-Guardian/blob/main/docs/public/preview.png)
+[单独查看预览图](https://github.com/aoi-soiin/FCM-Guardian/blob/main/docs/public/preview-v2.png)
 
 ## 先检查，再决定是否开启守护
 
@@ -21,6 +21,10 @@
 3. 打开 Guardian 并授权 Shizuku，进入 **诊断 → 状态检查 → 开始检查**。首次安装默认不开启自动重连和系统防冻结。
 4. 如需自动恢复，可在 **守护** 页单独打开 **自动重连**。建议先观察一晚。**系统防冻结** 会修改小米的 GMS 保护策略，开启前请阅读[写入范围](docs/public/privacy.md)。首页的“开启守护”会同时启用两项。
 5. 如需协助排查，从 **记录** 页右上角导出诊断摘要或日志。提交 Issue 前请手动查验和脱敏。
+
+## 应用更新（从 Beta 2 开始）
+
+在 **关于 → 检查更新** 手动查询 GitHub Releases，包括测试版。公开版可下载新版本，核对 SHA-256、包名、签名及版本后交给系统安装。首次安装更新时可能需要允许 Guardian 安装应用，返回后再次点安装。开发版可从本地选择同签名的开发包。Beta 1 需先手动升级。
 
 ## 如何看懂结果
 

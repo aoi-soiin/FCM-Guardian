@@ -9,8 +9,8 @@ android {
         applicationId 'io.github.aoi_soiin.fcmguardian'
         minSdk 33
         targetSdk 37
-        versionCode 18
-        versionName '0.9.0-beta.1'
+        versionCode 19
+        versionName '0.9.0-beta.2'
     }
     buildFeatures { compose true; aidl true; buildConfig true }
     compileOptions {

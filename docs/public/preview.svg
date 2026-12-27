@@ -1,36 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 322" width="960" height="322" font-family="system-ui, sans-serif" fill="#183a36">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 322" width="960" height="322" font-family="system-ui, sans-serif" fill="#171b42">
   <defs>
-    <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#102d36"/><stop offset="1" stop-color="#096c60"/></linearGradient>
-    <g id="switch"><rect width="42" height="24" rx="12" fill="#007560"/><circle cx="30" cy="12" r="9" fill="white"/></g>
+    <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#111956"/><stop offset="1" stop-color="#5131a6"/></linearGradient>
+    <g id="switch"><rect width="42" height="24" rx="12" fill="#5932c5"/><circle cx="30" cy="12" r="9" fill="white"/></g>
   </defs>
-  <rect width="960" height="322" rx="24" fill="#edf5f3"/>
+  <rect width="960" height="322" rx="24" fill="#f2f0ff"/>
   <g transform="translate(24 24)">
     <rect width="434" height="178" rx="25" fill="url(#sky)"/>
-    <circle cx="31" cy="38" r="5" fill="#78f6d1"/>
-    <text x="45" y="44" font-size="17" fill="#d0e5e5">FCM 推送连接</text>
+    <circle cx="31" cy="38" r="5" fill="#d2c2ff"/>
+    <text x="45" y="44" font-size="17" fill="#e1dfff">FCM 推送连接</text>
     <text x="25" y="103" font-size="42" font-weight="700" fill="#fff">已连接</text>
-    <text x="26" y="145" font-size="17" fill="#d0e5e5">连接时长　2 小时 16 分钟</text>
-    <g stroke="#78f6d1" fill="none" transform="translate(337 89)">
+    <text x="26" y="145" font-size="17" fill="#e1dfff">连接时长　2 小时 16 分钟</text>
+    <g stroke="#d2c2ff" fill="none" transform="translate(337 89)">
       <g opacity=".25"><circle r="51"/><circle r="64"/><circle r="78"/></g>
-      <circle cx="-51" cy="-39" r="3" fill="#78f6d1"/>
-      <path d="M0 -41 34 -28V-5 Q34 24 0 42 Q-34 24 -34 -5V-28Z" stroke-width="2.6" fill="#78f6d1" fill-opacity=".13"/>
+      <circle cx="-51" cy="-39" r="3" fill="#d2c2ff"/>
+      <path d="M0 -41 34 -28V-5 Q34 24 0 42 Q-34 24 -34 -5V-28Z" stroke-width="2.6" fill="#d2c2ff" fill-opacity=".13"/>
       <path d="M-26 1H-13L-6 -15 5 15 12 1H26" stroke-width="4" stroke-linejoin="round"/>
     </g>
-    <rect y="199" width="208" height="60" rx="20" fill="#007560"/>
-    <rect x="226" y="199" width="208" height="60" rx="20" stroke="#91b4ab" fill="white"/>
+    <rect y="199" width="208" height="60" rx="20" fill="#5932c5"/>
+    <rect x="226" y="199" width="208" height="60" rx="20" stroke="#ada6d0" fill="white"/>
     <g font-size="19" font-weight="600" text-anchor="middle"><text x="104" y="236" fill="white">手动重连</text><text x="330" y="236">停止守护</text></g>
   </g>
   <g transform="translate(478 24)">
     <rect width="458" height="274" rx="25" fill="#fff"/>
     <text x="24" y="43" font-size="22" font-weight="700">智能休息与晨间恢复</text>
-    <text x="431" y="42" font-size="16" fill="#007560" text-anchor="end">设置时间</text>
-    <path stroke="#dce9e6" d="M24 64H434M24 185H434"/>
+    <text x="431" y="42" font-size="16" fill="#5932c5" text-anchor="end">设置时间</text>
+    <path stroke="#e6e4f4" d="M24 64H434M24 185H434"/>
     <text x="24" y="99" font-size="18">智能夜间休息</text>
-    <text x="24" y="128" font-size="17" fill="#007560">07:15　·　07:30　·　07:45</text>
-    <text x="24" y="161" font-size="15" fill="#536b6e">00:30 起，连续息屏 30 分钟后暂停自动心跳</text>
+    <text x="24" y="128" font-size="17" fill="#5932c5">07:15　·　07:30　·　07:45</text>
+    <text x="24" y="161" font-size="15" fill="#5b5c77">00:30 起，连续息屏 30 分钟后暂停自动心跳</text>
     <use href="#switch" x="388" y="91"/>
     <text x="24" y="221" font-size="18">亮屏时检查连接</text>
-    <text x="24" y="248" font-size="15" fill="#536b6e">休息后亮屏，断线时尝试重连</text>
+    <text x="24" y="248" font-size="15" fill="#5b5c77">休息后亮屏，断线时尝试重连</text>
     <use href="#switch" x="388" y="214"/>
   </g>
 </svg>

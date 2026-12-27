@@ -12,7 +12,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 
-private const val REPOSITORY_URL="https://github.com/aoi-soiin/FCM-Guardian"
+internal const val REPOSITORY_URL="https://github.com/aoi-soiin/FCM-Guardian"
 
 @Composable internal fun AboutContent(){
     val uri=LocalUriHandler.current
@@ -25,9 +25,10 @@ private const val REPOSITORY_URL="https://github.com/aoi-soiin/FCM-Guardian"
             .padding(horizontal=14.dp,vertical=5.dp),color=accent,fontSize=14.sp,fontWeight=FontWeight.Medium)
         Hint("推送连接监测与自动恢复")
         Spacer(Modifier.height(4.dp))
+        UpdatePanel()
         Panel("项目信息",Mark.Link){
             val ctx=androidx.compose.ui.platform.LocalContext.current
-            listOf("GitHub 仓库" to "", "版本与更新" to "/releases", "反馈问题" to "/issues/new/choose").forEach { (title,suffix) ->
+            listOf("GitHub 仓库" to "", "历史版本" to "/releases", "反馈问题" to "/issues/new/choose").forEach { (title,suffix) ->
                 TextButton(onClick={
                     runCatching { uri.openUri(REPOSITORY_URL+suffix) }.onFailure {
                         android.widget.Toast.makeText(ctx,"无法打开链接，请检查浏览器",android.widget.Toast.LENGTH_SHORT).show()
@@ -38,6 +39,7 @@ private const val REPOSITORY_URL="https://github.com/aoi-soiin/FCM-Guardian"
                 }
             }
             HorizontalDivider()
+            DataRow("项目作者","aoi-soiin")
             DataRow("开源许可","GPL-3.0-only")
             DataRow("运行方式","Shizuku · 无需 Root")
             DataRow("系统要求","Android 13 及以上")

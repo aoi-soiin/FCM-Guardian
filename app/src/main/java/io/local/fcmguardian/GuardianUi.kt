@@ -20,17 +20,17 @@ internal val amber:Color @Composable get()=if(isSystemInDarkTheme()) Color(0xfff
 
 @Composable internal fun GuardianTheme(content:@Composable ()->Unit){
     val colors=if(isSystemInDarkTheme()) darkColorScheme(
-        primary=Color(0xff69e1c4),onPrimary=Color(0xff073c35),background=Color(0xff0c1517),
-        surface=Color(0xff162325),onSurface=Color(0xffeef7f6),onBackground=Color(0xffeef7f6),
-        onSurfaceVariant=Color(0xffabc2c0),secondaryContainer=Color(0xff19463f),
-        onSecondaryContainer=Color(0xff90f1d6),outlineVariant=Color(0xff314345),
-        surfaceContainer=Color(0xff162325),surfaceContainerHigh=Color(0xff203332))
+        primary=Color(0xffc7b5ff),onPrimary=Color(0xff2b146e),background=Color(0xff101124),
+        surface=Color(0xff1c1d34),onSurface=Color(0xfff3f1ff),onBackground=Color(0xfff3f1ff),
+        onSurfaceVariant=Color(0xffbdbdd7),secondaryContainer=Color(0xff383263),
+        onSecondaryContainer=Color(0xffe2d9ff),outlineVariant=Color(0xff393955),
+        surfaceContainer=Color(0xff1c1d34),surfaceContainerHigh=Color(0xff292945))
     else lightColorScheme(
-        primary=Color(0xff007560),onPrimary=Color.White,background=Color(0xfff2f6f6),
-        surface=Color.White,onSurface=Color(0xff172d30),onBackground=Color(0xff172d30),
-        onSurfaceVariant=Color(0xff536b6e),secondaryContainer=Color(0xffd6f5eb),
-        onSecondaryContainer=Color(0xff005444),outlineVariant=Color(0xffe3ebea),
-        surfaceContainer=Color.White,surfaceContainerHigh=Color(0xffe7f1ee))
+        primary=Color(0xff5932c5),onPrimary=Color.White,background=Color(0xfff6f5ff),
+        surface=Color.White,onSurface=Color(0xff171b42),onBackground=Color(0xff171b42),
+        onSurfaceVariant=Color(0xff5b5c77),secondaryContainer=Color(0xffedebff),
+        onSecondaryContainer=Color(0xff382478),outlineVariant=Color(0xffe6e4f4),
+        surfaceContainer=Color.White,surfaceContainerHigh=Color(0xffebe8fa))
     MaterialTheme(colorScheme=colors,content=content)
 }
 
@@ -77,10 +77,10 @@ internal enum class Mark { Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, L
     val live=linked && !pending
     val online=live && s.optString("state")=="ONLINE"
     val offline=live && s.optString("state")=="OFFLINE"
-    val light=when{online->Color(0xff78f6d1);offline->Color(0xffffad98);else->Color(0xffffda92)}
-    val end=when{online->Color(0xff096c60);offline->Color(0xff783f42);else->Color(0xff38525c)}
-    val pale=Color(0xffd0e5e5)
-    Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xff102d36),end)),RoundedCornerShape(26.dp))){
+    val light=when{online->Color(0xffd2c2ff);offline->Color(0xffffad98);else->Color(0xffffda92)}
+    val end=when{online->Color(0xff5131a6);offline->Color(0xff783f42);else->Color(0xff444766)}
+    val pale=Color(0xffe1dfff)
+    Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xff111956),end)),RoundedCornerShape(26.dp))){
         Canvas(Modifier.align(Alignment.TopEnd).padding(top=6.dp,end=6.dp).size(132.dp)){
             val u=size.width/132f
             scale(u,pivot=Offset.Zero){
