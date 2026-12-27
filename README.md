@@ -8,7 +8,7 @@
 
 > **Beta 测试中** · 主要验证环境为小米 17 国行、HyperOS 4 和 Android 17。其他机型的系统接口可能不同。FCM 在线不代表每条推送都会送达。
 
-![连接状态和智能休息设置示意](docs/public/preview.png)
+![连接状态和智能休息设置示意](https://github.com/aoi-soiin/FCM-Guardian/raw/refs/heads/main/docs/public/preview.png)
 
 <sub>界面示意 · 使用示例数据，实际布局随设备和字体大小变化。</sub>
 
