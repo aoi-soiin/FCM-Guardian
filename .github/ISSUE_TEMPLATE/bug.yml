@@ -1,0 +1,26 @@
+name: 连接或守护异常
+description: 报告可复现问题或兼容性差异
+title: "[反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: 这是公开页面。请勿上传原始日志、个人账号、设备标识、IP 地址或代理配置。
+  - type: input
+    id: versions
+    attributes:
+      label: 设备及版本
+      description: 机型、Android、HyperOS、Guardian 和 Shizuku 版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作与现象
+      description: 预期结果、实际结果、触发步骤，以及是否处于息屏或 VPN 环境
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 可选的脱敏诊断摘要
+      description: 请核对 GMS 状态、TCP 是否匹配、守护开关与复查结果，删除敏感内容。
