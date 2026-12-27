@@ -1,21 +1,23 @@
-<p align="center"><img src="docs/public/guardian.svg" width="92" alt="FCM Guardian"></p>
+<p align="center"><img src="docs/public/guardian.png" width="92" alt="FCM Guardian"></p>
 
 # FCM Guardian
 
 面向小米 HyperOS 的 Android 推送连接监测与恢复工具。通过 Shizuku 检查 Google Play 服务（GMS）的 Firebase Cloud Messaging（FCM）长连接，无需 Root。
 
-[版本与下载](https://github.com/aoi-soiin/FCM-Guardian/releases) · [反馈问题](https://github.com/aoi-soiin/FCM-Guardian/issues/new/choose) · [权限与数据](docs/public/privacy.md) · [GPL-3.0-only](LICENSE)
+[下载 Beta 1 APK](https://github.com/aoi-soiin/FCM-Guardian/releases/download/v0.9.0-beta.1/FCM-Guardian-v0.9.0-beta.1.apk) · [版本与校验文件](https://github.com/aoi-soiin/FCM-Guardian/releases/tag/v0.9.0-beta.1) · [反馈问题](https://github.com/aoi-soiin/FCM-Guardian/issues/new/choose) · [权限与数据](docs/public/privacy.md) · [GPL-3.0-only](LICENSE)
 
 > **Beta 测试中** · 主要验证环境为小米 17 国行、HyperOS 4 和 Android 17。其他机型的系统接口可能不同。FCM 在线不代表每条推送都会送达。
 
-![连接状态和智能休息设置示意](docs/public/preview.svg)
+![连接状态和智能休息设置示意](docs/public/preview.png)
 
 <sub>界面示意 · 使用示例数据，实际布局随设备和字体大小变化。</sub>
+
+[单独查看预览图](https://github.com/aoi-soiin/FCM-Guardian/blob/main/docs/public/preview.png)
 
 ## 先检查，再决定是否开启守护
 
 1. 准备 Android 13 或更高版本的手机，确认已安装 Google Play 服务。启动 [Shizuku](https://github.com/RikkaApps/Shizuku) 或兼容的服务。开发期间也测试过 [Shizuku+ Drop-In](https://github.com/thejaustin/ShizukuPlus)。
-2. 在 Releases 中选择已发布的 APK，核对 SHA-256 后安装。公开包名为 `io.github.aoi_soiin.fcmguardian`。如果列表为空，表示首个安装包仍在准备中。
+2. 在 Releases 中选择已发布的 APK，核对 SHA-256 后安装。公开包名为 `io.github.aoi_soiin.fcmguardian`。请勿同时开启公开版和开发版的守护。
 3. 打开 Guardian 并授权 Shizuku，进入 **诊断 → 状态检查 → 开始检查**。首次安装默认不开启自动重连和系统防冻结。
 4. 如需自动恢复，可在 **守护** 页单独打开 **自动重连**。建议先观察一晚。**系统防冻结** 会修改小米的 GMS 保护策略，开启前请阅读[写入范围](docs/public/privacy.md)。首页的“开启守护”会同时启用两项。
 5. 如需协助排查，从 **记录** 页右上角导出诊断摘要或日志。提交 Issue 前请手动查验和脱敏。
