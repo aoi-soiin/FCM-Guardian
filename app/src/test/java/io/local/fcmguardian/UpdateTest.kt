@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UpdateTest {
+    @Test fun stablePatchSupersedesPreviousStableAndLocalPreview() {
+        val stable = requireNotNull(stableVersion("v0.9.1",false,false))
+        assertTrue(stable > requireNotNull(GuardianVersion.parse("0.9.0")))
+        assertTrue(stable > requireNotNull(GuardianVersion.parse("0.9.1-beta.7")))
+        val key=setOf("same signer")
+        assertTrue(matchesUpdate("guardian","guardian",34,33,key,key))
+    }
     @Test fun publicChannel() {
         assertNull(stableVersion("v0.9.0-beta.4",false,false))
         assertNull(stableVersion("v0.9.0",true,false))

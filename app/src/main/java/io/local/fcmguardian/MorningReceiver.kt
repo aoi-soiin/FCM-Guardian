@@ -8,7 +8,7 @@ import java.time.LocalDate
 import rikka.shizuku.Shizuku
 
 internal fun Context.guardArgs()=Shizuku.UserServiceArgs(ComponentName(this,GuardService::class.java))
-    .daemon(true).processNameSuffix("monitor").version(12)
+    .daemon(true).processNameSuffix("monitor").version(15)
 internal fun SharedPreferences.morning():Morning {
     val times=getString("times",null)?.split(",")?.mapNotNull{it.toIntOrNull()} ?: Morning().times
     return Morning(getBoolean("morning",true),times,getInt("nightStart",30),getInt("offMinutes",30),getBoolean("checkWake",true)).takeIf{it.valid} ?: Morning(false)

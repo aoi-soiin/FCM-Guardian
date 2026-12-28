@@ -1,11 +1,14 @@
 package io.local.fcmguardian
 
 object Health {
-    val apps=linkedMapOf(Evidence.GMS to "GMS",Evidence.CLASH to "FlClash 测试版",Evidence.STANDARD_CLASH to "FlClash",
-        "com.openai.chatgpt" to "ChatGPT","com.google.android.gm" to "Gmail",
-        "org.telegram.messenger" to "Telegram","com.facebook.aura" to "Messenger",
-        "com.instagram.android" to "Instagram","com.instagram.barcelona" to "Threads",
-        "com.twitter.android" to "X","com.google.android.youtube" to "YouTube")
+    val defaults=listOf(Evidence.GMS,Evidence.CLASH,Evidence.STANDARD_CLASH,
+        "com.openai.chatgpt","com.google.android.gm","org.telegram.messenger","com.facebook.orca",
+        "com.instagram.android","com.instagram.barcelona","com.twitter.android","com.google.android.youtube")
+    fun targets(installed:String,chosen:List<String>):List<Pair<String,Int>> {
+        val ids=Regex("""(?m)^package:([A-Za-z0-9_.]+) uid:(\d+)""").findAll(installed)
+            .associate{it.groupValues[1] to it.groupValues[2].toIntOrNull()}
+        return chosen.distinct().mapNotNull{pkg->ids[pkg]?.takeIf{it>0}?.let{pkg to it}}
+    }
     fun clashPackage(installed:String):Pair<String,Int>{
         val test=uid(installed,Evidence.CLASH)
         return if(test>0)Evidence.CLASH to test else Evidence.STANDARD_CLASH to uid(installed,Evidence.STANDARD_CLASH)
@@ -39,11 +42,15 @@ object Health {
             "stopped=false" in user->"未停止"
             else->"停止状态未知"
         }
+        val requested=raw.substringAfter("requested permissions:","").substringBefore("install permissions:").substringBefore("User 0:")
+        val hasList="requested permissions:" in raw && "User 0:" in raw &&
+            requested.lines().any{it.trim().matches(Regex("""[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)+"""))}
         val permission=when {
             "android.permission.POST_NOTIFICATIONS: granted=false" in user->"通知未授权"
             "android.permission.POST_NOTIFICATIONS: granted=true" in user->"通知已授权"
+            hasList && "android.permission.POST_NOTIFICATIONS" !in requested->"通知未声明"
             else->"通知权限未知"
         }
-        return apps[pkg].orEmpty()+"  ·  "+permission+"  ·  "+stop
+        return pkg+"  ·  "+permission+"  ·  "+stop
     }
 }

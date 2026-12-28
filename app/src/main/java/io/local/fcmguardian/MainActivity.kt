@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import org.json.JSONObject
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import rikka.shizuku.Shizuku
 import java.util.concurrent.Executors
 
@@ -35,8 +36,16 @@ class MainActivity:ComponentActivity(){
     private val logFile by lazy {java.io.File(noBackupFilesDir,"events.txt")}
     private val config by lazy { getSharedPreferences("switches",MODE_PRIVATE) }
     private var check by mutableStateOf("")
+    private var checkedAt:Long?=null
     private var inspection by mutableStateOf<Inspection?>(null)
     private var doze by mutableStateOf<Map<String,String>>(emptyMap())
+    private var appNames by mutableStateOf<Map<String,String>>(emptyMap())
+    private var watched by mutableStateOf<Set<String>?>(null)
+    private fun examineApps(selection:Set<String>?=watched){
+        val chosen=selection?.sortedWith(compareBy<String>{Health.defaults.indexOf(it).takeIf{index->index>=0} ?: Int.MAX_VALUE}.thenBy{it})
+            ?.toTypedArray() ?: Health.defaults.toTypedArray()
+        query("apps"){it.checkApps(chosen)}
+    }
     private var loading by mutableStateOf("")
     private var refreshing=false
     private var fileSize=-1L
@@ -44,6 +53,8 @@ class MainActivity:ComponentActivity(){
     private var busy by mutableStateOf(false)
     private var network by mutableStateOf("未知")
     private val worker=Executors.newSingleThreadExecutor()
+    private val diagnosticPool=Executors.newFixedThreadPool(3)
+    private var inFlight by mutableStateOf(emptySet<String>())
     private var binding=false
     private val args by lazy { guardArgs() }
     private val connection=object:ServiceConnection {
@@ -56,6 +67,7 @@ class MainActivity:ComponentActivity(){
                 busy=false
                 refreshing=false
                 loading=""
+                inFlight=emptySet()
             }
             mark("bound")
             guard=IGuard.Stub.asInterface(binder)
@@ -70,7 +82,7 @@ class MainActivity:ComponentActivity(){
     private fun offline(){
         startup=Startup.UNAVAILABLE
         HomePreview.clear()
-        busy=false;refreshing=false;loading="";inspection=null;doze=emptyMap()
+        busy=false;refreshing=false;loading="";inFlight=emptySet();inspection=null;doze=emptyMap()
         guard=null; binding=false; state=JSONObject()
         message="服务已断开，请检查 Shizuku"
     }
@@ -118,7 +130,11 @@ class MainActivity:ComponentActivity(){
         if(busy || isDestroyed) return
         val silent=mode=="refresh"
         if(silent && refreshing)return
-        if(silent)refreshing=true else {busy=true;loading=mode}
+        val diagnostic=mode=="apps" || mode=="inspect" || mode=="network"
+        if(diagnostic){
+            if(mode in inFlight)return
+            inFlight=inFlight+mode
+        } else if(silent)refreshing=true else {busy=true;loading=mode}
         val cm=getSystemService(ConnectivityManager::class.java)
         val caps=cm.getNetworkCapabilities(cm.activeNetwork)
         network=when {
@@ -128,25 +144,34 @@ class MainActivity:ComponentActivity(){
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "蜂窝"
             else -> "其他网络"
         }
-        worker.execute {
-            val result=runCatching { JSONObject(block(service)) }
-            val exemptions=if(mode=="apps") Health.apps.entries.associate { (pkg,name)->
-                name to runCatching {
-                    @Suppress("DEPRECATION")
-                    packageManager.getApplicationInfo(pkg,0)
+        val sampledNetwork=network
+        // Only this serial worker publishes snapshots and updates the local log cache.
+        fun publish(result:Result<JSONObject>){
+            val cachedReport=result.getOrNull()?.optString("report").orEmpty()
+            val packages=cachedReport.split("\n\n").filter{"  ·  " in it}.map{it.substringBefore("  ·  ")}
+            val refreshApps=mode=="apps" || mode=="inspect" || packages.any{it !in doze}
+            val names=if(refreshApps)packages.associateWith{appLabel(packageManager,it)} else null
+            val exemptions=if(refreshApps)packages.associateWith { pkg->
+                runCatching {
+                    packageManager.getApplicationInfo(pkg,PackageManager.ApplicationInfoFlags.of(0))
                     if(getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(pkg))"已豁免" else "未豁免"
                 }.getOrDefault("未知")
             } else null
             runOnUiThread {
                 if(!isDestroyed && guard===service){
-                    if(silent)refreshing=false else {busy=false;loading=""}
+                    if(diagnostic)inFlight=inFlight-mode
+                    else if(silent)refreshing=false else {busy=false;loading=""}
                     result.onSuccess {
                         if(mode=="pulse"){
                             val latest=it.optJSONArray("history")?.optString(0).orEmpty()
                             android.widget.Toast.makeText(this,pulseFeedback(latest),android.widget.Toast.LENGTH_SHORT).show()
                         }
-                        if(mode=="inspect")inspection=inspectResult(it,network)
+                        if(mode=="inspect"){
+                            inspection=inspectResult(it,sampledNetwork)
+                            checkedAt=SystemClock.elapsedRealtime()
+                        }
                         if(exemptions!=null)doze=exemptions
+                        if(names!=null)appNames=names
                         if(!silent || state.toString()!=it.toString())state=it
                         if(startup!=Startup.READY)mark("dashboard ready")
                         startup=Startup.READY
@@ -170,6 +195,17 @@ class MainActivity:ComponentActivity(){
                 if(!isDestroyed && guard===service) archive=retained
             }
         }
+        if(diagnostic){
+            diagnosticPool.execute {
+                val task=runCatching { block(service) }
+                runOnUiThread {
+                    if(!isDestroyed && guard===service && !worker.isShutdown)worker.execute {
+                        // Re-read on the serial lane so a slower check cannot roll back another card.
+                        publish(task.mapCatching { JSONObject(service.status()) })
+                    }
+                }
+            }
+        } else worker.execute {publish(runCatching { JSONObject(block(service)) })}
     }
     private fun toggle(mode:String,enable:Boolean){
         val operation=if(mode=="watch")"watch" else if(enable)"enableProtection" else "pauseProtection"
@@ -202,7 +238,7 @@ class MainActivity:ComponentActivity(){
         query("network") { svc->
             svc.baseline()
             val reply=java.time.LocalTime.now().withNano(0).toString()+" · 应用路径 · "+runCatching{ NetworkCheck.test(active) }.getOrDefault("检测失败")
-            runOnUiThread { check=reply }
+            runOnUiThread { if(!isDestroyed && guard===svc)check=reply }
             svc.status()
         }
     }
@@ -228,6 +264,7 @@ class MainActivity:ComponentActivity(){
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        watched=config.getStringSet("watchedApps",null)?.toSet()
         enableEdgeToEdge()
         Shizuku.addBinderReceivedListenerSticky(ready)
         Shizuku.addBinderDeadListener(dead)
@@ -241,6 +278,7 @@ class MainActivity:ComponentActivity(){
         Shizuku.removeBinderDeadListener(dead)
         Shizuku.removeRequestPermissionResultListener(permission)
         if(binding) runCatching{Shizuku.unbindUserService(args,connection,false)}
+        diagnosticPool.shutdownNow()
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -277,6 +315,14 @@ class MainActivity:ComponentActivity(){
         val ink=accent
         val pages=listOf("守护" to Mark.Shield,"诊断" to Mark.Pulse,"记录" to Mark.Log,"关于" to Mark.Info)
         val activeTab=if(linked || tab==3)tab else 0
+        // Entry only. A periodic UI refresh never starts an inspection.
+        LaunchedEffect(activeTab,foreground,startup){
+            if(activeTab==1 && startup==Startup.READY){
+                snapshotFlow{busy}.first{!it}
+                if(inspection==null || needsInspection(SystemClock.elapsedRealtime(),checkedAt))
+                    query("inspect"){it.inspect()}
+            }
+        }
         androidx.activity.compose.BackHandler(enabled=activeTab!=0 && !export && confirm.isEmpty()){tab=0}
         Surface(color=MaterialTheme.colorScheme.background,modifier=Modifier.fillMaxSize()){
             Column(Modifier.safeDrawingPadding().widthIn(max=680.dp)){
@@ -335,7 +381,7 @@ class MainActivity:ComponentActivity(){
                         item {
                             val status=guardCaption(enabled,maintenance,s.optString("state"),s.optString("probe"),s.optInt("ticks"))
                             Panel("守护服务",Mark.Shield,action={
-                                Text(status,color=if(status=="运行正常")ink else amber,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                                Text(status,color=if(status=="连接已断开")tone(Grade.BAD) else tone(finding("守护",status).grade),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                             }){
                                 HorizontalDivider()
                                 Setting("自动重连",enabled,interactive){confirm=if(it)"watch" else "stopWatch"}
@@ -354,25 +400,24 @@ class MainActivity:ComponentActivity(){
                             }){
                                 s.optString("lists").lines().forEach { row->
                                     val parts=row.split("    ",limit=2)
-                                    if(parts.size==2) DataRow(parts[0],parts[1]) else Hint(row)
+                                    if(parts.size==2) StatusRow(parts[0],parts[1]) else Hint(row)
                                 }
-                                DataRow("Greezer",s.optString("freezer"))
+                                StatusRow("Greezer",s.optString("freezer"))
                                 HorizontalDivider()
-                                val tone=when(s.optString("lmLevel")){
-                                    "verified" -> ink
-                                    "error" -> MaterialTheme.colorScheme.error
-                                    "warning" -> amber
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                }
-                                DataRow("普通名单",s.optString("lm"),tone)
-                                if(s.optString("lmLevel") in listOf("error","warning")) Hint(s.optString("lmDetail"),tone)
+                                NormalListRow(s)
+                                val level=s.optString("lmLevel")
+                                if(level=="error" || level=="warning")Hint(s.optString("lmDetail"),if(level=="error")tone(Grade.BAD) else amber)
                             }
                         }
                     } else if(tab==1){
-                        item { StatusCheck(inspection,loading=="inspect",interactive){query("inspect"){it.inspect()}} }
+                        item { StatusCheck(inspection,"inspect" in inFlight,interactive){query("inspect"){it.inspect()}} }
                         item { AnalysisPanel(s,events,today,config.getString("alarmEvent","").orEmpty()) }
-                        item { NetworkPanel(s,network,check,interactive,loading=="network"){testNetwork()} }
-                        item { AppsPanel(s,doze,loading=="apps",interactive){query("apps"){it.checkApps()}} }
+                        item { NetworkPanel(s,network,check,interactive,"network" in inFlight){testNetwork()} }
+                        item { AppsPanel(s,doze,appNames,watched,"apps" in inFlight,interactive && "apps" !in inFlight,{examineApps()}){selection->
+                            config.edit().putStringSet("watchedApps",selection).apply()
+                            watched=selection
+                            examineApps(selection)
+                        } }
                     } else {
                         item {
                             RangeControls(gms,{gms=it},range,{range=it},filter,{filter=it},today)
@@ -382,11 +427,7 @@ class MainActivity:ComponentActivity(){
                         items(entries.size){index->
                             val row=entries[index]
                             val parts=row.split("  ",limit=2)
-                            val color=when {
-                                "未匹配" in row || "尚未恢复" in row || "已断开" in row -> amber
-                                "新连接" in row || "已连接" in row -> ink
-                                else -> muted
-                            }
+                            val color=tone(outcomeGrade(row))
                             Surface(shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){
                                 Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                                     if(parts.size==2) Hint(parts[0],color)

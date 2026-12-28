@@ -9,7 +9,7 @@ interface IGuard {
     String protect(boolean enabled) = 5;
     String refresh() = 6;
     void attach(in ParcelFileDescriptor log) = 7;
-    String checkApps() = 8;
+    String checkApps(in String[] packages) = 8;
     String standalone(boolean enabled) = 9;
     String baseline() = 10;
     void configureMorning(boolean enabled, in int[] times, int startMinute, int delayMinutes, boolean checkWake) = 11;

@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
             HorizontalDivider()
             DataRow("最早休息",plan.nightLabel+" · 息屏 "+plan.delay+" 分钟")
             DataRow("晨间检查",plan.label)
-            DataRow("定时方式",if(mode=="已暂停")"已暂停 · 自动重连关闭" else mode)
+            StatusRow("定时方式",if(mode=="已暂停")"已暂停 · 自动重连关闭" else mode)
             if(mode.startsWith("普通定时")){
                 TextButton(onClick={
                     runCatching {context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,

@@ -19,6 +19,27 @@ internal val muted:Color @Composable get()=MaterialTheme.colorScheme.onSurfaceVa
 internal val accent:Color @Composable get()=MaterialTheme.colorScheme.primary
 internal val amber:Color @Composable get()=if(isSystemInDarkTheme()) Color(0xffffc982) else Color(0xff935000)
 
+@Composable internal fun tone(g:Grade)=when(g){
+    Grade.BAD->MaterialTheme.colorScheme.error
+    Grade.CARE->amber
+    Grade.OK->if(isSystemInDarkTheme()) Color(0xffc7b5ff) else Color(0xff5645a8)
+    Grade.UNKNOWN->if(isSystemInDarkTheme()) Color(0xffafbdd3) else Color(0xff536580)
+}
+
+@Composable internal fun StatusRow(name:String,value:String,grade:Grade=finding(name,value).grade){
+    DataRow(name,value,tone(grade))
+}
+
+@Composable internal fun NormalListRow(s:JSONObject){
+    val grade=when(s.optString("lmLevel")){
+        "verified"->Grade.OK
+        "warning"->Grade.CARE
+        "error"->Grade.BAD
+        else->Grade.UNKNOWN
+    }
+    StatusRow("普通名单",s.optString("lm"),grade)
+}
+
 @Composable internal fun GuardianTheme(content:@Composable ()->Unit){
     val colors=if(isSystemInDarkTheme()) darkColorScheme(
         primary=Color(0xffc7b5ff),onPrimary=Color(0xff2b146e),background=Color(0xff101124),
@@ -35,7 +56,7 @@ internal val amber:Color @Composable get()=if(isSystemInDarkTheme()) Color(0xfff
     MaterialTheme(colorScheme=colors,content=content)
 }
 
-internal enum class Mark { Code, Message, Refresh, Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, Link, Info, Stop }
+internal enum class Mark { Code, Message, Refresh, Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, Link, Info, Stop, Back, Next, Settings }
 @Composable internal fun Glyph(mark:Mark, tint:Color=accent, side:Dp=21.dp){
     Canvas(Modifier.size(side)){
         scale(size.width/24f,pivot=Offset.Zero){
@@ -52,6 +73,14 @@ internal enum class Mark { Code, Message, Refresh, Shield, Pulse, Log, Scan, Lay
                 Mark.Message->{
                     path(4,17,3,17,3,4,21,4,21,17,10,17,5,21,5,17)
                     path(8,9,16,9);path(8,12,13,12)
+                }
+                Mark.Next->path(9,5,16,12,9,19)
+                Mark.Back->{path(20,12,4,12);path(11,5,4,12,11,19)}
+                Mark.Settings->{
+                    val center=Offset(12f,12f)
+                    drawCircle(tint,3f,center,style=pen)
+                    drawCircle(tint,7.5f,center,style=pen)
+                    repeat(8){i->rotate(i*45f,center){path(12,2,12,4)}}
                 }
                 Mark.Refresh->{
                     drawArc(tint,-46f,292f,false,Offset(4f,4f),Size(16f,16f),style=pen)
@@ -120,7 +149,12 @@ internal enum class Mark { Code, Message, Refresh, Shield, Pulse, Log, Scan, Lay
                         Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(3.dp)){
                             Text(name,fontSize=12.sp,color=pale,textAlign=TextAlign.Center)
-                            Text(value,fontSize=16.sp,color=Color.White,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center)
+                            val emphasis=when {
+                                name=="TCP" && value!="已匹配" -> Color(0xffffda92)
+                                name=="当前网络" && value=="无活动网络" -> Color(0xffffc1b6)
+                                else->Color.White
+                            }
+                            Text(value,fontSize=16.sp,color=emphasis,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center)
                         }
                     }
                 }
@@ -129,9 +163,10 @@ internal enum class Mark { Code, Message, Refresh, Shield, Pulse, Log, Scan, Lay
     }
 }
 
-@Composable internal fun Panel(title:String,icon:Mark=Mark.Log,action:@Composable ()->Unit={},content:@Composable ColumnScope.()->Unit){
+@Composable internal fun Panel(title:String,icon:Mark=Mark.Log,action:@Composable ()->Unit={},open:(()->Unit)?=null,content:@Composable ColumnScope.()->Unit){
     Surface(shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(horizontal=18.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
+        val click=if(open==null) Modifier else Modifier.clickable(onClickLabel="查看"+title+"详情",onClick=open)
+        Column(click.padding(horizontal=18.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                 Glyph(icon)
                 Text(title,Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=17.sp)
@@ -156,6 +191,7 @@ internal enum class Mark { Code, Message, Refresh, Shield, Pulse, Log, Scan, Lay
 @Composable internal fun DataRow(name:String,value:String,tint:Color=MaterialTheme.colorScheme.onSurface){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
         Text(name,Modifier.weight(1f),color=muted,fontSize=14.sp)
-        Text(value,Modifier.weight(1.7f),color=tint,fontSize=14.sp,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+        Text(value,Modifier.weight(1.7f),color=tint,fontSize=14.sp,
+            fontWeight=if(tint==tone(Grade.OK) || tint==amber || tint==MaterialTheme.colorScheme.error)FontWeight.Medium else FontWeight.Normal,textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }

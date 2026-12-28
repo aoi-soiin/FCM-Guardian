@@ -4,6 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HealthTest {
+    @Test fun missingNotificationDeclarationIsDistinctFromUnreadablePermission(){
+        val raw="requested permissions:\n  android.permission.WAKE_LOCK\ninstall permissions:\nUser 0: stopped=false"
+        assertTrue(Health.summary(raw,"pkg").contains("通知未声明"))
+        assertTrue(Health.summary(raw.replace("WAKE_LOCK","POST_NOTIFICATIONS"),"pkg").contains("通知权限未知"))
+        assertTrue(Health.summary(raw.substringBefore("User 0:"),"pkg").contains("通知权限未知"))
+    }
+    @Test fun manualProbeIgnoresBackgroundInterval(){
+        assertTrue(allowVpnProbe(true,1000,1000))
+        assertFalse(allowVpnProbe(false,120999,1000))
+        assertTrue(allowVpnProbe(false,121000,1000))
+    }
+    @Test fun selectedPackagesStayDistinct(){
+        val raw="package:com.follow.clash uid:10011\npackage:com.follow.clash.flagtest uid:10012\npackage:org.example.other uid:10013"
+        assertEquals(listOf(Evidence.CLASH to 10012,Evidence.STANDARD_CLASH to 10011),
+            Health.targets(raw,listOf(Evidence.CLASH,Evidence.STANDARD_CLASH,Evidence.CLASH)))
+        assertEquals(listOf("org.example.other" to 10013),Health.targets(raw,listOf("org.example.other","org.example.missing")))
+        assertTrue(Health.targets(raw,listOf("com.follow","--help","org.example.other\n")).isEmpty())
+    }
     @Test fun clashVariants(){
         val standard="package:com.follow.clash uid:10201"
         assertEquals(Evidence.STANDARD_CLASH to 10201,Health.clashPackage(standard))

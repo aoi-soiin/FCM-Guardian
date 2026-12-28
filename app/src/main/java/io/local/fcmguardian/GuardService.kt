@@ -258,7 +258,7 @@ class GuardService @JvmOverloads constructor(private val context:android.content
         verifyNormalList(gz)
         internet=networkState()
         audit(false)
-        note("手动诊断 · "+snapshot.link.label+" · TCP "+probe)
+        note("状态检查 · "+snapshot.link.label+" · TCP "+probe)
         return status()
     }
 
@@ -285,18 +285,19 @@ class GuardService @JvmOverloads constructor(private val context:android.content
             .takeIf { it.matches(Regex("[A-Z_]{2,30}")) } ?: "未知"
         return "深度休眠状态    "+idle+"\nGMS    "+Health.block(policies,uid)+"\nFlClash    "+Health.block(policies,cid)
     }
-    @Synchronized override fun checkApps():String {
+    override fun checkApps(chosen:Array<out String>):String {
         val packages=runFixed("/system/bin/cmd","package","list","packages","--user","0","-U")
         val gz=runFixed("/system/bin/dumpsys","greezer")
         val policies=runFixed("/system/bin/dumpsys","netpolicy")
-        report=Health.apps.keys.mapNotNull { pkg->
-            val id=Health.uid(packages,pkg)
-            if(id<0) return@mapNotNull null
+        val checked=Health.targets(packages,chosen.toList()).map { (pkg,id)->
             val dump=runFixed("/system/bin/dumpsys","package",pkg)
             Health.summary(dump,pkg)+"\n冻结 "+Evidence.freezes(gz,id)+"  ·  网络 "+Health.block(policies,id)
         }.joinToString("\n\n").ifEmpty{"未获取到已安装的关注应用"}
-        note("完成应用体检")
-        return status()
+        return synchronized(this){
+            report=checked
+            note("完成应用体检")
+            status()
+        }
     }
     private fun showLimit(raw:String){
         freezer=when(Health.limit(raw)){true->"限制开启";false->"限制关闭";null->"不可判定"}
@@ -393,12 +394,12 @@ class GuardService @JvmOverloads constructor(private val context:android.content
     private fun sampleVpn(id:Int?) {
         val now=SystemClock.elapsedRealtime()
         if(sampling) return
-        if(now-lastTest<120000){
+        if(!allowVpnProbe(id==null,now,lastTest)){
             night="检测冷却中 · "+(120-(now-lastTest)/1000)+" 秒后可重试"
             return
         }
         sampling=true
-        lastTest=now
+        if(id!=null)lastTest=now
         val tag=if(id==null)"在线对照" else "断线 #$id"
         night="$tag · 检测中"
         val start=moment()

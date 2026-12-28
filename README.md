@@ -4,24 +4,22 @@
 
 面向小米 HyperOS 的 Android 推送连接监测与恢复工具。通过 Shizuku 检查 Google Play 服务（GMS）的 Firebase Cloud Messaging（FCM）长连接，无需 Root。
 
-[下载 v0.9.0 正式版 APK](https://github.com/aoi-soiin/FCM-Guardian/releases/download/v0.9.0/FCM-Guardian-v0.9.0.apk) · [版本与校验文件](https://github.com/aoi-soiin/FCM-Guardian/releases/tag/v0.9.0) · [反馈问题](https://github.com/aoi-soiin/FCM-Guardian/issues/new/choose) · [权限与数据](docs/public/privacy.md) · [GPL-3.0-only](LICENSE)
+[下载 v0.9.1 正式版 APK](https://github.com/aoi-soiin/FCM-Guardian/releases/download/v0.9.1/FCM-Guardian-v0.9.1.apk) · [版本与校验文件](https://github.com/aoi-soiin/FCM-Guardian/releases/tag/v0.9.1) · [反馈问题](https://github.com/aoi-soiin/FCM-Guardian/issues/new/choose) · [权限与数据](docs/public/privacy.md) · [GPL-3.0-only](LICENSE)
 
-> **v0.9.0 正式版** · 主要验证环境为小米 17 国行、HyperOS 4 和 Android 17。其他机型的系统接口可能不同。FCM 在线不代表每条推送都会送达。
+> **v0.9.1 正式版** · 主要验证环境为小米 17 国行、HyperOS 4 和 Android 17。其他机型的系统接口可能不同。FCM 在线不代表每条推送都会送达。
 
-## 界面预览
+## v0.9.1 诊断与应用体检
 
-[![v0.9.0 正式版的守护、诊断、记录和关于页面](https://raw.githubusercontent.com/aoi-soiin/FCM-Guardian/main/docs/public/overview-090.png)](docs/public/overview-090.png)
-
-<sub>v0.9.0 正式版 · 小米 17 实机界面，检查时间与日志使用示例数据。点击图片可查看大图。</sub>
+- 进入诊断页自动检查状态，60 秒内返回可复用结果。点击卡片查看详情，右上角可单独刷新。
+- 在「应用体检」点齿轮，按名称或包名选择应用。点击应用查看通知、停止状态、冻结记录、网络限制和 Doze 豁免。详情页可跳转至系统设置，由你手动调整。
+- 手动网络检测可在上一次结束后再次运行。后台探测与心跳仍保留间隔限制。
 
 <details>
-<summary>预览新版诊断页（开发中）</summary>
+<summary>查看历史界面示意图（v0.9.0）</summary>
 
-<p align="center"><img src="https://raw.githubusercontent.com/aoi-soiin/FCM-Guardian/main/docs/public/diagnostics-091.png" width="750" alt="新版诊断页概览、状态检查结果和网络检测"></p>
+[![v0.9.0 守护、诊断、记录和关于页面](https://raw.githubusercontent.com/aoi-soiin/FCM-Guardian/main/docs/public/overview-090.png)](docs/public/overview-090.png)
 
-新版将断开、自动请求和恢复分开统计。状态检查优先显示最需要处理的项目，展开后可查看其他结果。网络检测可对比应用与 VPN 路径的 DNS 解析和 TCP 握手耗时。
-
-<sub>开发中界面，时间使用示例数据。当前公开下载仍为 v0.9.0。</sub>
+<sub>检查时间与日志采用示例数据。v0.9.1 已更新诊断界面。</sub>
 
 </details>
 
@@ -29,7 +27,7 @@
 
 1. 准备 Android 13 或更高版本的手机，确认已安装 Google Play 服务。启动 [Shizuku](https://github.com/RikkaApps/Shizuku) 或兼容的服务。开发期间也测试过 [Shizuku+ Drop-In](https://github.com/thejaustin/ShizukuPlus)。
 2. 在 Releases 中选择已发布的 APK，核对 SHA-256 后安装。公开包名为 `io.github.aoi_soiin.fcmguardian`。请勿同时开启公开版和开发版的守护。
-3. 打开 Guardian 并授权 Shizuku，进入 **诊断 → 状态检查 → 开始检查**。首次安装默认不开启自动重连和系统防冻结。
+3. 打开 Guardian 并授权 Shizuku，进入 **诊断** 查看自动检查结果。首次安装默认不开启自动重连和系统防冻结。
 4. 如需自动恢复，可在 **守护** 页单独打开 **自动重连**。建议先观察一晚。**系统防冻结** 会修改小米的 GMS 保护策略，开启前请阅读[写入范围](docs/public/privacy.md)。首页的“开启守护”会同时启用两项。
 5. 如需协助排查，从 **记录** 页右上角导出诊断摘要或日志。提交 Issue 前请手动查验和脱敏。
 
@@ -38,7 +36,7 @@
 进入 **关于 → 使用说明**，点选主题查看操作步骤。无需连接 Shizuku 即可阅读。
 
 - **守护** 查看实时连接和保护状态，设置夜间休息条件、亮屏检查与晨间检查时间。
-- **诊断** 在「状态检查」查看本次结果，在「守护分析 → 查看分析详情」查看心跳和定时记录。网络检测和应用体检按需运行。
+- **诊断** 在「状态检查」查看本次结果，在「守护分析」查看心跳和定时记录。网络检测和应用体检按需运行。
 - **记录** 可按时间筛选、导出 TXT 或打包诊断信息。分享前请检查内容。
 
 ## 应用更新

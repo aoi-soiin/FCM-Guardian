@@ -186,7 +186,15 @@ private suspend fun prepare(context:Context, release:Release):Verified {
     if (visible) AlertDialog(
         onDismissRequest={ visible = false },
         title={ Text(if (ready != null) "准备安装" else if (target != null) "发现新版本" else "检查更新") },
-        text={ Text(message) },
+        text={
+            val color=when {
+                "失败" in message || "无法" in message || "未通过" in message->tone(Grade.BAD)
+                "请允许" in message || "暂缺" in message->amber
+                "已通过校验" in message->accent
+                else->MaterialTheme.colorScheme.onSurface
+            }
+            Text(message,color=color)
+        },
         confirmButton={
             when {
                 busy -> TextButton(onClick={ visible=false }) { Text("收起") }
