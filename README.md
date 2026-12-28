@@ -8,11 +8,22 @@
 
 > **v0.9.0 正式版** · 主要验证环境为小米 17 国行、HyperOS 4 和 Android 17。其他机型的系统接口可能不同。FCM 在线不代表每条推送都会送达。
 
-![连接状态和智能休息设置示意](https://github.com/aoi-soiin/FCM-Guardian/raw/refs/heads/main/docs/public/preview-v2.png)
+## 界面预览
 
-<sub>早期界面示意 · 使用示例数据。正式版已将卡片说明集中到「关于 → 使用说明」。</sub>
+[![v0.9.0 正式版的守护、诊断、记录和关于页面](https://raw.githubusercontent.com/aoi-soiin/FCM-Guardian/main/docs/public/overview-090.png)](docs/public/overview-090.png)
 
-[单独查看预览图](https://github.com/aoi-soiin/FCM-Guardian/blob/main/docs/public/preview-v2.png)
+<sub>v0.9.0 正式版 · 小米 17 实机界面，检查时间与日志使用示例数据。点击图片可查看大图。</sub>
+
+<details>
+<summary>预览新版诊断页（开发中）</summary>
+
+<p align="center"><img src="https://raw.githubusercontent.com/aoi-soiin/FCM-Guardian/main/docs/public/diagnostics-091.png" width="750" alt="新版诊断页概览、状态检查结果和网络检测"></p>
+
+新版将断开、自动请求和恢复分开统计。状态检查优先显示最需要处理的项目，展开后可查看其他结果。网络检测可对比应用与 VPN 路径的 DNS 解析和 TCP 握手耗时。
+
+<sub>开发中界面，时间使用示例数据。当前公开下载仍为 v0.9.0。</sub>
+
+</details>
 
 ## 先检查，再决定是否开启守护
 
