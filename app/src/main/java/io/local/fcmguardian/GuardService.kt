@@ -27,6 +27,7 @@ class GuardService @JvmOverloads constructor(private val context:android.content
         if(plan!=next){
             plan=next
             resting=false
+            wakes=WakeHistory()
             updateDisplay()
             recovered=null
             limit=Backoff()
@@ -34,7 +35,17 @@ class GuardService @JvmOverloads constructor(private val context:android.content
         }
     }
     private var resting=false
-    private var lastWake=-1L
+    private var wakes=WakeHistory()
+    override fun screenOn() = screenSignal("亮屏广播")
+    private fun screenSignal(source:String) {
+        clock.schedule({ synchronized(this@GuardService) {
+            if(task==null || !plan.enabled || !plan.checkWake)return@synchronized
+            val now=localNow()
+            android.util.Log.i("GuardianWake",source)
+            if(plan.night(now))runCatching { rest(now,source) }
+                .onFailure { note("亮屏检查失败 · "+source+" · 等待轮询补查") }
+        } },350,TimeUnit.MILLISECONDS)
+    }
     private var listening=false
     private val display by lazy {context?.getSystemService(android.hardware.display.DisplayManager::class.java)}
     private val listener=object:android.hardware.display.DisplayManager.DisplayListener {
@@ -46,10 +57,7 @@ class GuardService @JvmOverloads constructor(private val context:android.content
             val active=runCatching{display?.getDisplay(id)?.state==android.view.Display.STATE_ON}.getOrDefault(false)
             val rising=active && !on
             on=active
-            if(rising)clock.schedule({synchronized(this@GuardService){
-                val now=localNow()
-                if(task!=null && plan.checkWake && plan.night(now))runCatching{rest(now)}
-            }},350,TimeUnit.MILLISECONDS)
+            if(rising)screenSignal("显示回调")
         }
     }
     private fun updateDisplay(){
@@ -63,31 +71,35 @@ class GuardService @JvmOverloads constructor(private val context:android.content
             note(if(want)"夜间亮屏监听已注册" else "夜间亮屏监听已关闭")
         }.onFailure{note("亮屏监听不可用 · 轮询补查")}
     }
-    private fun rest(local:java.time.LocalDateTime):Boolean{
+    private fun rest(local:java.time.LocalDateTime,source:String="轮询补查"):Boolean{
         if(!plan.night(local)){
             if(resting)note("智能休息结束 · 恢复守护")
             resting=false
             return false
         }
         val power=ScreenPower.parse(runFixed("/system/bin/dumpsys","power"))
+        if(power==null) {
+            if(source!="轮询补查")note("亮屏检查 · 电源状态不可读 · "+source)
+            return resting
+        }
         val elapsed=SystemClock.elapsedRealtime()
-        val off=power?.offTime(elapsed)
+        val off=power.offTime(elapsed)
         val pause=plan.quiet(local,off)
         val was=resting
         resting=pause
         if(pause && !was)note("智能休息 · 连续息屏 "+(off!!/60000)+" 分钟 · 暂停自动心跳")
         if(!pause && was)note("智能休息结束 · 恢复守护")
-        if(power?.awake==true && plan.checkWake && power.wake!=lastWake &&
-            elapsed-power.wake in 0..150000L && (was || plan.quiet(local,power.priorOff()))){
-            lastWake=power.wake
+        if(plan.checkWake && wakes.observe(power,elapsed,plan.delay*60000L,was)){
             limit=Backoff()
             val socket=readSocket()
             val current=readGms()
-            note("夜间亮屏检查 · "+current.link.label+" · TCP "+probe)
+            note("夜间亮屏检查 · "+source+" · "+(if(power.awake)"亮屏中" else "已再次息屏")+
+                " · 距亮屏 "+(elapsed-power.wake)/1000+" 秒 · "+current.link.label+" · TCP "+probe)
             if(recovery(socket,current.link)==Recovery.SEND){
                 limit.attempted(elapsed)
                 request(current,true)
             }
+            runCatching { sleepSnapshot() }
         }
         return pause
     }
@@ -111,7 +123,7 @@ class GuardService @JvmOverloads constructor(private val context:android.content
         morningLog("$source · 计划 "+plan.time(i)+" · 延迟 "+(now.toLocalTime().toSecondOfDay()-plan.times[i]*60)+" 秒")
         val socket=readSocket()
         val current=readGms()
-        if(socket!=true)io.execute { synchronized(this){if(task!=null)sleepSnapshot()} }
+        io.execute { synchronized(this){if(task!=null)sleepSnapshot()} }
         when(recovery(socket,current.link)){
             Recovery.READY -> {
                 recovered=now.toLocalDate()
@@ -183,16 +195,17 @@ class GuardService @JvmOverloads constructor(private val context:android.content
         persist(journal.first())
         if(journal.size>250) journal.removeLast()
     }
-    private fun runFixed(vararg args:String):String = runCatching {
+    private fun runFixed(vararg args:String):String = commandOutput(*args).orEmpty()
+    private fun commandOutput(vararg args:String):String? = runCatching {
         val p=ProcessBuilder(*args).redirectErrorStream(true).start()
         val read=io.submit<String> { p.inputStream.bufferedReader().use { it.readText() } }
         try {
-            if(!p.waitFor(6,TimeUnit.SECONDS) || p.exitValue()!=0) "" else read.get(1,TimeUnit.SECONDS)
+            if(!p.waitFor(6,TimeUnit.SECONDS) || p.exitValue()!=0) null else read.get(1,TimeUnit.SECONDS)
         } finally {
             if(p.isAlive) p.destroyForcibly()
             read.cancel(true)
         }
-    }.getOrDefault("")
+    }.getOrNull()
 
     private fun readGms():Sample {
         val raw=runFixed("/system/bin/dumpsys","activity","service","com.google.android.gms/.gcm.GcmService")
@@ -254,11 +267,16 @@ class GuardService @JvmOverloads constructor(private val context:android.content
         return Health.clashPackage(installed)
     }
     private var lastSleepSample=-1200000L
+    private var sleepSampleWasConnected=false
     private fun sleepSnapshot(){
         lastSleepSample=SystemClock.elapsedRealtime()
         val policy=runFixed("/system/bin/dumpsys","netpolicy")
         val clash=clashPackage().second
-        note("睡眠网络名单 · "+SleepList.summary(policy,uid,clash)+" · TCP "+probe)
+        val rules=runFixed("/system/bin/dumpsys","connectivity","trafficcontroller")
+        sleepSampleWasConnected=probe=="已匹配"
+        val chain=SleepList.chain(rules,uid,clash)
+        note("睡眠网络名单 · "+SleepList.summary(policy,uid,clash)+" · TCP "+probe+" · "+chain)
+        android.util.Log.i("GuardianWake",chain)
     }
     private fun networkState():String {
         val policies=runFixed("/system/bin/dumpsys","netpolicy")
@@ -317,6 +335,16 @@ class GuardService @JvmOverloads constructor(private val context:android.content
         note(if(enabled)"独立守护已启动" else "独立守护已停止")
         return status()
     }
+    private val nightList=NightAllowlist(
+        read={ commandOutput("/system/bin/settings","--user","0","get","system",NightAllowlist.KEY) },
+        write={ value ->
+            commandOutput("/system/bin/settings","--user","0","put","system",NightAllowlist.KEY,value)?.isBlank()==true
+        },
+        log={ result ->
+            note("夜间名单 · "+result)
+            android.util.Log.i("GuardianNight",result)
+        }
+    )
     private fun audit(repair:Boolean){
         fun check(key:String,sep:Char,title:String):String {
             fun read()=runFixed("/system/bin/settings","--user","0","get","system",key).trimEnd('\n','\r')
@@ -333,7 +361,7 @@ class GuardService @JvmOverloads constructor(private val context:android.content
             return when(Evidence.member(old,sep)){true->"在名单中"; false->"未列入"; null->"未知"}
         }
         val millet=check("MILLET_NO_RESTRICT_APP",',',"Millet")
-        val game=check("com.miui.game.allowlist",'_',"夜间名单")
+        val game=nightList.inspect(repair)
         lists="GMS Millet    "+millet+"\nGMS 夜间名单    "+game
     }
     @Synchronized override fun protect(enabled:Boolean):String {
@@ -460,8 +488,10 @@ class GuardService @JvmOverloads constructor(private val context:android.content
                 if(fallback.link==Link.OFFLINE) note("TCP 不可读 · GMS 断开，等待可验证样本")
             }
             val local=localNow()
+            if(ticks==1 && !plan.night(local))sleepSnapshot()
+            val entering = !resting
             if(rest(local)){
-                if(found!=true && now-lastSleepSample>=1200000L)sleepSnapshot()
+                if(entering || (found!=true && (sleepSampleWasConnected || now-lastSleepSample>=1200000L)))sleepSnapshot()
                 limit=Backoff()
             } else if(recovered!=local.toLocalDate() && plan.due(local,lastSlot)>=0){
                 morning(local,"轮询补查")
@@ -490,7 +520,7 @@ class GuardService @JvmOverloads constructor(private val context:android.content
             task=null
             note("守护已关闭")
         }
-        if(!enabled)resting=false
+        if(!enabled){resting=false;wakes=WakeHistory()}
         updateDisplay()
         return status()
     }

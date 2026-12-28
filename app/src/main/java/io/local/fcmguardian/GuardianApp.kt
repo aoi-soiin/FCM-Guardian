@@ -27,6 +27,7 @@ internal fun Context.restore(svc:IGuard,background:Boolean=false):JSONObject=syn
             ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_READ_WRITE).use{svc.attach(it)}
     }
     svc.plan(prefs.morning())
+    (applicationContext as? GuardianApp)?.rememberGuard(svc)
     val need=target.missing(before.getBoolean("monitor"),before.getBoolean("protect"))
     if(need.watch)svc.monitor(true)
     if(need.protect)svc.protect(true)
@@ -60,6 +61,20 @@ class GuardianApp:Application(){
     private val args by lazy{guardArgs()}
     @Volatile private var active:ServiceConnection?=null
     private var epoch=0
+    // The shell UserService is not an Android application process. Receive
+    // protected screen broadcasts here and forward to its existing binder.
+    @Volatile private var cachedGuard:IGuard?=null
+    internal fun rememberGuard(service:IGuard){ cachedGuard=service }
+    private val screenReceiver=object:BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:Intent){
+            if(intent.action!=Intent.ACTION_SCREEN_ON || !prefs.getBoolean("watch",false))return
+            val plan=prefs.morning()
+            if(!plan.enabled || !plan.checkWake)return
+            val service=cachedGuard
+            if(service!=null && runCatching { service.screenOn() }.isSuccess)return
+            if(plan.night(java.time.LocalDateTime.now()) && active==null)attempt(++epoch,0,true)
+        }
+    }
     private val prefs by lazy{getSharedPreferences("switches",0)}
     private fun release(c:ServiceConnection){
         if(active!==c)return
@@ -74,7 +89,10 @@ class GuardianApp:Application(){
         super.onCreate()
         if(Process.myUid()!=applicationInfo.uid || getProcessName()!=packageName)return
         scheduleRecovery(true)
-        Shizuku.addBinderDeadListener {main.post{cancel();scheduleRecovery(true)}}
+        runCatching {
+            registerReceiver(screenReceiver,IntentFilter(Intent.ACTION_SCREEN_ON),Context.RECEIVER_NOT_EXPORTED)
+        }.onFailure { Log.w("GuardianWake","SCREEN_ON unavailable") }
+        Shizuku.addBinderDeadListener {main.post{cachedGuard=null;cancel();scheduleRecovery(true)}}
         Shizuku.addBinderReceivedListenerSticky {
             main.post{
                 if(active==null){
@@ -84,12 +102,12 @@ class GuardianApp:Application(){
             }
         }
     }
-    private fun attempt(id:Int,n:Int){
+    private fun attempt(id:Int,n:Int,wake:Boolean=false){
         if(id!=epoch || active!=null || !prefs.policy().active)return
         val granted=runCatching{Shizuku.pingBinder() &&
             Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED}.getOrDefault(false)
         if(!prefs.policy().canBind(granted,active!=null)){
-            if(n==0)main.postDelayed({attempt(id,1)},2000)
+            if(n==0)main.postDelayed({attempt(id,1,wake)},2000)
             else Log.w("GuardianRestore","Shizuku unavailable or not authorized")
             return
         }
@@ -99,7 +117,7 @@ class GuardianApp:Application(){
                 release(this)
                 if(error!=null){
                     Log.w("GuardianRestore",error)
-                    if(n<2)main.postDelayed({attempt(id,n+1)},if(n==0)3000L else 15000L)
+                    if(n<2)main.postDelayed({attempt(id,n+1,wake)},if(n==0)3000L else 15000L)
                 }
             }
             override fun onServiceDisconnected(name:ComponentName)=finish("service disconnected")
@@ -109,7 +127,9 @@ class GuardianApp:Application(){
                 worker.execute{
                     val error=runCatching{
                         if(active!==c)return@runCatching
-                        val result=restore(IGuard.Stub.asInterface(binder),true)
+                        val service=IGuard.Stub.asInterface(binder)
+                        val result=restore(service,true)
+                        if(wake)service.screenOn()
                         Log.i("GuardianRestore","monitor="+result.optBoolean("monitor")+
                             " protect="+result.optBoolean("protect")+" durable="+result.optBoolean("durable"))
                     }.exceptionOrNull()

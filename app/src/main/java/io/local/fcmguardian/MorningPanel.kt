@@ -13,18 +13,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 
-@Composable internal fun MorningPanel(plan:Morning,interactive:Boolean,mode:String,result:String,event:String,save:(Morning)->Unit){
+@Composable internal fun MorningPanel(plan:Morning,interactive:Boolean,mode:String,save:(Morning)->Unit){
     val context=LocalContext.current
     var editing by remember{mutableStateOf(false)}
     var draft by remember{mutableStateOf(plan)}
     Panel("智能休息与晨间恢复",Mark.Moon,action={
         TextButton(enabled=interactive,onClick={draft=plan;editing=true}){Text("设置时间")}
     }){
-        Setting("智能夜间休息",plan.label,plan.enabled,interactive){save(plan.copy(enabled=it))}
+        Setting("智能夜间休息",plan.enabled,interactive){save(plan.copy(enabled=it))}
         if(plan.enabled){
-            Hint("${plan.nightLabel} 至 ${plan.time(0)}，连续息屏 ${plan.delay} 分钟才暂停自动心跳。亮屏后恢复守护。")
-            Setting("亮屏时检查连接","休息后亮屏，断线时尝试重连",plan.checkWake,interactive){save(plan.copy(checkWake=it))}
-            DataRow("定时方式",mode)
+            Setting("亮屏时检查连接",plan.checkWake,interactive){save(plan.copy(checkWake=it))}
+            HorizontalDivider()
+            DataRow("最早休息",plan.nightLabel+" · 息屏 "+plan.delay+" 分钟")
+            DataRow("晨间检查",plan.label)
+            DataRow("定时方式",if(mode=="已暂停")"已暂停 · 自动重连关闭" else mode)
             if(mode.startsWith("普通定时")){
                 TextButton(onClick={
                     runCatching {context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
@@ -32,9 +34,6 @@ import androidx.compose.ui.unit.sp
                         .onFailure{android.widget.Toast.makeText(context,"请在设置中查找闹钟和提醒",android.widget.Toast.LENGTH_SHORT).show()}
                 }){Text("允许精确定时")}
             }
-            if(event.isNotBlank())Hint("上次定时 · "+event)
-            if(result.isNotBlank())Hint(result)
-            if(mode=="已暂停")Hint("开启自动重连后生效。")
         }
     }
     if(editing)AlertDialog(onDismissRequest={editing=false},title={Text("夜间与晨间时间")},

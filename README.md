@@ -4,13 +4,13 @@
 
 面向小米 HyperOS 的 Android 推送连接监测与恢复工具。通过 Shizuku 检查 Google Play 服务（GMS）的 Firebase Cloud Messaging（FCM）长连接，无需 Root。
 
-[下载 Beta 1 APK](https://github.com/aoi-soiin/FCM-Guardian/releases/download/v0.9.0-beta.1/FCM-Guardian-v0.9.0-beta.1.apk) · [版本与校验文件](https://github.com/aoi-soiin/FCM-Guardian/releases/tag/v0.9.0-beta.1) · [反馈问题](https://github.com/aoi-soiin/FCM-Guardian/issues/new/choose) · [权限与数据](docs/public/privacy.md) · [GPL-3.0-only](LICENSE)
+[下载 v0.9.0 正式版 APK](https://github.com/aoi-soiin/FCM-Guardian/releases/download/v0.9.0/FCM-Guardian-v0.9.0.apk) · [版本与校验文件](https://github.com/aoi-soiin/FCM-Guardian/releases/tag/v0.9.0) · [反馈问题](https://github.com/aoi-soiin/FCM-Guardian/issues/new/choose) · [权限与数据](docs/public/privacy.md) · [GPL-3.0-only](LICENSE)
 
-> **Beta 测试中** · 主要验证环境为小米 17 国行、HyperOS 4 和 Android 17。其他机型的系统接口可能不同。FCM 在线不代表每条推送都会送达。
+> **v0.9.0 正式版** · 主要验证环境为小米 17 国行、HyperOS 4 和 Android 17。其他机型的系统接口可能不同。FCM 在线不代表每条推送都会送达。
 
 ![连接状态和智能休息设置示意](https://github.com/aoi-soiin/FCM-Guardian/raw/refs/heads/main/docs/public/preview-v2.png)
 
-<sub>界面示意 · 使用示例数据，实际布局随设备和字体大小变化。</sub>
+<sub>早期界面示意 · 使用示例数据。正式版已将卡片说明集中到「关于 → 使用说明」。</sub>
 
 [单独查看预览图](https://github.com/aoi-soiin/FCM-Guardian/blob/main/docs/public/preview-v2.png)
 
@@ -22,9 +22,19 @@
 4. 如需自动恢复，可在 **守护** 页单独打开 **自动重连**。建议先观察一晚。**系统防冻结** 会修改小米的 GMS 保护策略，开启前请阅读[写入范围](docs/public/privacy.md)。首页的“开启守护”会同时启用两项。
 5. 如需协助排查，从 **记录** 页右上角导出诊断摘要或日志。提交 Issue 前请手动查验和脱敏。
 
-## 应用更新（从 Beta 2 开始）
+## 使用说明
 
-在 **关于 → 检查更新** 手动查询 GitHub Releases，包括测试版。公开版可下载新版本，核对 SHA-256、包名、签名及版本后交给系统安装。首次安装更新时可能需要允许 Guardian 安装应用，返回后再次点安装。开发版可从本地选择同签名的开发包。Beta 1 需先手动升级。
+进入 **关于 → 使用说明**，点选主题查看操作步骤。无需连接 Shizuku 即可阅读。
+
+- **守护** 查看实时连接和保护状态，设置夜间休息条件、亮屏检查与晨间检查时间。
+- **诊断** 在「状态检查」查看本次结果，在「守护分析 → 查看分析详情」查看心跳和定时记录。网络检测和应用体检按需运行。
+- **记录** 可按时间筛选、导出 TXT 或打包诊断信息。分享前请检查内容。
+
+## 应用更新
+
+进入前台时，Guardian 每 24 小时最多自动检查一次 GitHub 正式版。也可通过 **关于 → 检查更新** 随时查询。发现新版后由你决定是否下载，应用核对 SHA-256、包名、签名和版本后交给系统安装。首次更新可能需要允许 Guardian 安装应用，返回后再次点安装。
+
+更新只接受已公开的正式版，不会下载草稿或预发布版。旧版没有此入口时，请手动下载正式版覆盖安装。
 
 ## 如何看懂结果
 

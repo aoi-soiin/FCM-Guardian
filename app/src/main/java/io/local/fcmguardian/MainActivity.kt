@@ -49,6 +49,14 @@ class MainActivity:ComponentActivity(){
     private val connection=object:ServiceConnection {
         override fun onServiceConnected(name:ComponentName,binder:IBinder){
             if(isDestroyed || !binding) return
+            // Shizuku can deliver the same binder twice during package replacement.
+            // Keep the proxy used by the pending query so its result is accepted.
+            if(guard?.asBinder() === binder) return
+            if(guard != null) {
+                busy=false
+                refreshing=false
+                loading=""
+            }
             mark("bound")
             guard=IGuard.Stub.asInterface(binder)
             message="正在同步守护状态"
@@ -204,8 +212,10 @@ class MainActivity:ComponentActivity(){
             window.decorView.postDelayed(this,4000)
         }
     }
+    private var foreground by mutableIntStateOf(0)
     override fun onStart(){
         super.onStart()
+        foreground++
         planState=config.morning()
         alarmMode=scheduleMorning()
         connect(false)
@@ -236,6 +246,7 @@ class MainActivity:ComponentActivity(){
     }
 
     @Composable private fun Dashboard(){
+        val checkUpdate=UpdateFlow(foreground)
         val s=state
         val linked=startup.showDashboard(s.has("state"))
         val pending=startup==Startup.CONNECTING
@@ -287,7 +298,7 @@ class MainActivity:ComponentActivity(){
                         StatusCard(s,network,linked,pending,label,message)
                     }
                     if(activeTab==3){
-                        item { AboutContent() }
+                        item { AboutContent(checkUpdate) }
                     } else if(!linked){
                         item {
                             if(pending) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
@@ -327,18 +338,13 @@ class MainActivity:ComponentActivity(){
                                 Text(status,color=if(status=="运行正常")ink else amber,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                             }){
                                 HorizontalDivider()
-                                Setting("自动重连","检测到断线时尝试恢复连接",enabled,interactive){confirm=if(it)"watch" else "stopWatch"}
-                                val result=s.optString("result")
-                                if(result.isNotBlank() && result!="尚未请求心跳") Hint("上次心跳 · "+result.substringBefore(" · "),muted)
-                                Setting("系统防冻结","GMS 防冻结与名单维护",maintenance,interactive){confirm=if(it)"protect" else "stopProtect"}
-                                HorizontalDivider()
-                                Hint("Shizuku 就绪后自动恢复已开启的守护。后台进程被回收时可能延迟。")
-                                Hint(if(s.optBoolean("durable"))"日志已保存到本机" else "日志仅暂存于内存",if(s.optBoolean("durable"))muted else amber)
+                                Setting("自动重连",enabled,interactive){confirm=if(it)"watch" else "stopWatch"}
+                                Setting("系统防冻结",maintenance,interactive){confirm=if(it)"protect" else "stopProtect"}
+                                if(!s.optBoolean("durable")) Hint("日志仅暂存于内存",amber)
                             }
                         }
                         item {
-                            MorningPanel(planState,interactive,alarmMode,s.optString("morning"),
-                                config.getString("alarmEvent","").orEmpty(),::saveMorning)
+                            MorningPanel(planState,interactive,alarmMode,::saveMorning)
                         }
                         item {
                             Panel("GMS 保护状态",Mark.Layers,action={
@@ -346,7 +352,6 @@ class MainActivity:ComponentActivity(){
                                 Text(caption,color=if(caption=="运行中")ink else muted,
                                     fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                             }){
-                                if(!maintenance && !pending) Hint("已停止自动维护，现有名单条目会保留。")
                                 s.optString("lists").lines().forEach { row->
                                     val parts=row.split("    ",limit=2)
                                     if(parts.size==2) DataRow(parts[0],parts[1]) else Hint(row)
@@ -360,13 +365,12 @@ class MainActivity:ComponentActivity(){
                                     else -> MaterialTheme.colorScheme.onSurface
                                 }
                                 DataRow("普通名单",s.optString("lm"),tone)
-                                Hint(s.optString("lmDetail"))
-                                Hint("夜间名单与睡眠网络名单分开。后者只读，采样结果见日志。")
+                                if(s.optString("lmLevel") in listOf("error","warning")) Hint(s.optString("lmDetail"),tone)
                             }
                         }
                     } else if(tab==1){
                         item { StatusCheck(inspection,loading=="inspect",interactive){query("inspect"){it.inspect()}} }
-                        item { AnalysisPanel(s,events,today) }
+                        item { AnalysisPanel(s,events,today,config.getString("alarmEvent","").orEmpty()) }
                         item { NetworkPanel(s,network,check,interactive,loading=="network"){testNetwork()} }
                         item { AppsPanel(s,doze,loading=="apps",interactive){query("apps"){it.checkApps()}} }
                     } else {
@@ -410,7 +414,7 @@ class MainActivity:ComponentActivity(){
         } else if(confirm!=""){
             val maintain=confirm=="protect" || confirm=="all"
             AlertDialog(onDismissRequest={confirm=""},title={Text(if(maintain)"启用系统防冻结？" else "开启自动重连？")},
-                text={Text(if(maintain)(if(confirm=="all")"同时启用 120 秒轮询与自动心跳。\n" else "")+"立即并每 10 分钟检查 Millet、夜间名单和 Greezer，必要时补入 GMS 和关闭 GMS 限制。停止后保留已做的系统修改。接入 Shizuku 后自动恢复上次开启的守护。" else "退出界面后仍可运行。为区分效果，建议避免与其他自动重连功能同时使用。")},
+                text={Text(if(maintain)(if(confirm=="all")"同时启用 120 秒轮询与自动心跳。\n" else "")+"立即并每 10 分钟检查 Millet、夜间名单和 Greezer，必要时补入 GMS 和关闭 GMS 限制。新服务首次启用保护时会请求重载夜间名单。停止后保留已做的系统修改。接入 Shizuku 后自动恢复上次开启的守护。" else "退出界面后仍可运行。为区分效果，建议避免与其他自动重连功能同时使用。")},
                 confirmButton={TextButton(enabled=interactive,onClick={val mode=confirm;confirm="";toggle(mode,true)}){Text("确认")}},
                 dismissButton={TextButton(onClick={confirm=""}){Text("取消")}})
         }

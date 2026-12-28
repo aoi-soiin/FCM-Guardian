@@ -15,4 +15,5 @@ interface IGuard {
     void configureMorning(boolean enabled, in int[] times, int startMinute, int delayMinutes, boolean checkWake) = 11;
     boolean wakeMorning() = 12;
     void restored() = 13;
+    oneway void screenOn() = 14;
 }

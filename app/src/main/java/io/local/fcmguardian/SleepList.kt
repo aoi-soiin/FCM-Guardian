@@ -12,4 +12,32 @@ internal object SleepList {
         fun member(id:Int)=when {id<=0->"未知";id in ids->"在列";else->"未列入"}
         return "$count 项 · GMS "+member(gms)+" · FlClash "+member(clash)
     }
+
+    // HyperOS 4.0.8 on Xiaomi 17 maps SLEEPMODE_MATCH to 0x4000. Do not
+    // interpret other ROMs' numeric bits without the corresponding label.
+    fun chain(raw:String,gms:Int,clash:Int):String {
+        val prefix="current ownerMatch configuration:"
+        val header=raw.lineSequence().map { it.trim() }.firstOrNull { it.startsWith(prefix) }
+            ?.removePrefix(prefix)?.trim()?.split(Regex("""\s+""")).orEmpty()
+        val mask=header.firstOrNull()?.toLongOrNull()?.takeIf { it>=0L }
+        val tag="SLEEPMODE_MATCH"
+        val state=when {
+            mask==null -> "未知"
+            mask and 16384L != 0L && tag in header -> "开启"
+            mask and 16384L == 0L && tag !in header -> "关闭"
+            else -> "未知"
+        }
+        val table=raw.substringAfter("sUidOwnerMap:","").substringBefore("sUidPermissionMap:","")
+        fun flag(id:Int):String {
+            if(id<=0 || table.isBlank())return "未知"
+            val row=table.lineSequence().map { it.trim().split(Regex("""\s+""")) }
+                .firstOrNull { it.firstOrNull()?.toIntOrNull()==id } ?: return "未见条目"
+            return when {
+                tag in row -> "有标记"
+                row.size<2 || row.any { it.contains("UNKNOWN",true) } -> "未知"
+                else -> "无标记"
+            }
+        }
+        return "睡眠网络链 $state · GMS "+flag(gms)+" · FlClash "+flag(clash)
+    }
 }

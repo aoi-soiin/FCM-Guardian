@@ -5,9 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -63,8 +60,12 @@ private fun <T> fetch(address:String, read:(InputStream)->T):T {
     throw UpdateError("下载跳转次数过多")
 }
 
-// The latest endpoint excludes prereleases. Compare tags instead of trusting publication order.
-private fun checkReleases():Release {
+internal fun stableVersion(tag:String, draft:Boolean, preview:Boolean):GuardianVersion? {
+    if (draft || preview || !tag.startsWith("v")) return null
+    return GuardianVersion.parse(tag)?.takeIf { it.beta == null }
+}
+
+private fun checkReleases():Release? {
     val list = fetch("https://api.github.com/repos/aoi-soiin/FCM-Guardian/releases?per_page=30") {
         val bytes = it.readNBytes(2097153)
         if (bytes.size > 2097152) throw UpdateError("版本列表过大")
@@ -72,15 +73,14 @@ private fun checkReleases():Release {
     }
     return (0 until list.length()).mapNotNull { i ->
         val item = list.getJSONObject(i)
-        if (item.optBoolean("draft")) return@mapNotNull null
         val tag = item.getString("tag_name")
-        val version = GuardianVersion.parse(tag) ?: return@mapNotNull null
+        val version = stableVersion(tag,item.optBoolean("draft"),item.optBoolean("prerelease")) ?: return@mapNotNull null
         val assets = item.getJSONArray("assets")
         val digest = (0 until assets.length()).map { assets.getJSONObject(it) }
             .firstOrNull { it.optString("name") == "FCM-Guardian-$tag.apk" }
             ?.optString("digest")?.takeIf { it.matches(Regex("sha256:[0-9a-f]{64}")) }?.substringAfter(':')
         Release(tag,version,digest)
-    }.maxByOrNull { it.version } ?: throw UpdateError("暂未找到公开版本")
+    }.maxByOrNull { it.version }
 }
 
 internal fun matchesUpdate(current:String, incoming:String, code:Long, installed:Long,
@@ -89,7 +89,7 @@ internal fun matchesUpdate(current:String, incoming:String, code:Long, installed
 
 private data class Verified(val apk:File, val name:String)
 
-private suspend fun prepare(context:Context, release:Release?, local:Uri?):Verified {
+private suspend fun prepare(context:Context, release:Release):Verified {
     val dir = File(context.cacheDir,"updates").apply { mkdirs() }
     val file = File.createTempFile("guardian-", ".apk", dir)
     try {
@@ -110,14 +110,10 @@ private suspend fun prepare(context:Context, release:Release?, local:Uri?):Verif
                 }
             }
         }
-        if (local != null) {
-            context.contentResolver.openInputStream(local)?.use(::copy) ?: throw UpdateError("无法读取文件")
-        } else {
-            if (release?.digest == null) throw UpdateError("缺少校验信息，已停止")
-            fetch(release.url, ::copy)
-            if (digest.digest().joinToString("") { "%02x".format(it) } != release.digest)
-                throw UpdateError("SHA-256 校验未通过，已丢弃文件")
-        }
+        if (release.digest == null) throw UpdateError("缺少校验信息，已停止")
+        fetch(release.url, ::copy)
+        if (digest.digest().joinToString("") { "%02x".format(it) } != release.digest)
+            throw UpdateError("SHA-256 校验未通过，已丢弃文件")
         val pm = context.packageManager
         val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
         val installed = pm.getPackageInfo(context.packageName, flags)
@@ -126,7 +122,7 @@ private suspend fun prepare(context:Context, release:Release?, local:Uri?):Verif
                 installed.signingInfo?.apkContentsSigners.orEmpty().map { it.toCharsString() }.toSet(),
                 next.signingInfo?.apkContentsSigners.orEmpty().map { it.toCharsString() }.toSet()))
             throw UpdateError("只接受同包名、同签名且版本号更高的安装包")
-        if (release != null && "v"+next.versionName != release.tag) throw UpdateError("安装包与发布版本不符")
+        if ("v"+next.versionName != release.tag) throw UpdateError("安装包与发布版本不符")
         file.setReadOnly()
         dir.listFiles()?.filter { it != file && it.lastModified() < System.currentTimeMillis()-86400000L }?.forEach { it.delete() }
         return Verified(file,next.versionName ?: next.longVersionCode.toString())
@@ -136,82 +132,97 @@ private suspend fun prepare(context:Context, release:Release?, local:Uri?):Verif
     }
 }
 
-@Composable internal fun UpdatePanel() {
+@Composable internal fun UpdateFlow(foreground:Int): () -> Unit {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val prefs = remember { ctx.getSharedPreferences("update",Context.MODE_PRIVATE) }
+    var visible by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("手动检查 GitHub 发布版本，包含 Beta。") }
-    var available by remember { mutableStateOf<Release?>(null) }
-    var ready by remember { mutableStateOf<Verified?>(null) }
-    fun runTask(label:String, task:suspend ()->Unit) {
+    var message by remember { mutableStateOf("") }
+    var release by remember { mutableStateOf<Release?>(null) }
+    var verified by remember { mutableStateOf<Verified?>(null) }
+
+    fun task(action:suspend () -> Unit) {
         busy = true
-        status = label
         scope.launch {
-            try { task() }
+            try { action() }
             catch (e:CancellationException) { throw e }
-            catch (e:UpdateError) { status = e.message.orEmpty() }
-            catch (_:Exception) { status = "操作失败，请检查网络或文件后重试" }
+            catch (e:UpdateError) { message = e.message.orEmpty() }
+            catch (_:Exception) { message = "暂时无法访问 GitHub，请稍后重试。" }
             finally { busy = false }
         }
     }
-    fun loadApk(release:Release?, uri:Uri?) {
-        runTask(if (uri == null) "正在下载并校验安装包…" else "正在校验本地安装包…") {
-            val result = withContext(Dispatchers.IO) { prepare(ctx.applicationContext,release,uri) }
-            ready = result
-            status = "v"+result.name+" 已校验，请在系统安装器中确认升级。"
-        }
-    }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (it != null) loadApk(null,it)
-    }
-    Panel("应用更新",Mark.Layers) {
-        if (BuildConfig.DEBUG) Hint("开发版 · 公开版包名不同，请选择同签名的开发版 APK 更新。")
-        Hint(status)
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        val target = available
-        val verified = ready
-        if (verified != null) {
-            Button(onClick={
-                try {
-                    if (!verified.apk.exists()) {
-                        ready = null
-                        status = "缓存已清理，请重新获取安装包"
-                    } else if (!ctx.packageManager.canRequestPackageInstalls()) {
-                        status = "请允许 Guardian 安装应用，返回后再次点安装。"
-                        ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:"+ctx.packageName)))
-                    } else {
-                        val uri = FileProvider.getUriForFile(ctx,ctx.packageName+".exports",verified.apk)
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                        status = "请在系统中确认安装，取消后可重试"
-                    }
-                } catch (_:Exception) { status = "无法打开系统安装器，请检查安装权限" }
-            }, modifier=Modifier.fillMaxWidth()) { Text("安装 v"+verified.name) }
-            TextButton(onClick={ verified.apk.delete(); ready = null; status = "已移除安装包" }) { Text("移除安装包") }
-        } else {
-            if (target != null && !BuildConfig.DEBUG) {
-                Button(onClick={ loadApk(target,null) },enabled=!busy,modifier=Modifier.fillMaxWidth()) {
-                    Text("下载更新 "+target.tag)
+    fun check(manual:Boolean) {
+        if (manual) visible = true
+        if (busy || verified != null) return
+        release = null
+        message = "正在查询正式版…"
+        task {
+            val found = withContext(Dispatchers.IO) { checkReleases() }
+            prefs.edit().putLong("checked", System.currentTimeMillis()).apply()
+            val current = requireNotNull(GuardianVersion.parse(VERSION))
+            message = when {
+                found == null -> "尚未发布正式版。"
+                found.version <= current -> "暂无更新的正式版。"
+                BuildConfig.DEBUG -> "开发构建无法安装正式版。"
+                found.digest == null -> "发现 "+found.tag+"，暂缺可验证的安装包。"
+                else -> {
+                    release = found
+                    visible = true
+                    "正式版 "+found.tag+" 已发布。下载后将校验文件和签名，安装前会再次确认。"
                 }
             }
-            OutlinedButton(onClick={
-                available = null
-                runTask("正在检查更新…") {
-                    val found = withContext(Dispatchers.IO) { checkReleases() }
-                    val current = requireNotNull(GuardianVersion.parse(VERSION))
-                    status = when {
-                        found.version < current -> "当前构建高于公开版 "+found.tag
-                        found.version == current -> "已是最新版本 "+found.tag
-                        BuildConfig.DEBUG -> "公开版已发布 "+found.tag+"，无法覆盖开发版"
-                        found.digest == null -> "已发布 "+found.tag+"，暂缺可验证的安装包"
-                        else -> { available = found; "发现新版本 "+found.tag }
-                    }
-                }
-            },enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("检查更新") }
-            if (BuildConfig.DEBUG) TextButton(onClick={
-                runCatching { picker.launch(arrayOf("application/vnd.android.package-archive")) }
-                    .onFailure { status = "未找到文件选择器" }
-            },enabled=!busy) { Text("选择本地 APK 更新") }
         }
     }
+    LaunchedEffect(foreground) {
+        val elapsed = System.currentTimeMillis()-prefs.getLong("checked",0L)
+        if (foreground > 0 && !visible && !BuildConfig.DEBUG && elapsed !in 0L until 86400000L) {
+            prefs.edit().putLong("checked",System.currentTimeMillis()).apply()
+            check(false)
+        }
+    }
+    val target = release
+    val ready = verified
+    if (visible) AlertDialog(
+        onDismissRequest={ visible = false },
+        title={ Text(if (ready != null) "准备安装" else if (target != null) "发现新版本" else "检查更新") },
+        text={ Text(message) },
+        confirmButton={
+            when {
+                busy -> TextButton(onClick={ visible=false }) { Text("收起") }
+                ready != null -> TextButton(onClick={
+                    try {
+                        if (!ready.apk.exists()) {
+                            verified = null
+                            message = "缓存已清理，请重新下载。"
+                        } else if (!ctx.packageManager.canRequestPackageInstalls()) {
+                            message = "请允许 Guardian 安装应用，返回后再次点安装。"
+                            ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:"+ctx.packageName)))
+                        } else {
+                            val uri = FileProvider.getUriForFile(ctx,ctx.packageName+".exports",ready.apk)
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                            message = "请在系统中确认安装，取消后可重试。"
+                        }
+                    } catch (_:Exception) { message = "无法打开系统安装器，请检查安装权限。" }
+                }) { Text("安装 v"+ready.name) }
+                target != null -> TextButton(onClick={
+                    message = "正在下载并校验安装包…"
+                    task {
+                        verified = withContext(Dispatchers.IO) { prepare(ctx.applicationContext,target) }
+                        message = target.tag+" 已通过校验，请在系统安装器中确认升级。"
+                        visible = true
+                    }
+                }) { Text("下载更新") }
+                else -> TextButton(onClick={ visible=false }) { Text("知道了") }
+            }
+        },
+        dismissButton={
+            if (!busy && target != null) TextButton(onClick={
+                ready?.apk?.delete()
+                verified=null
+                visible=false
+            }) { Text(if (ready == null) "稍后再说" else "取消并移除") }
+        })
+    return { check(true) }
 }

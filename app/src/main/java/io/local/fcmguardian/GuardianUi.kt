@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import org.json.JSONObject
 
@@ -34,7 +35,7 @@ internal val amber:Color @Composable get()=if(isSystemInDarkTheme()) Color(0xfff
     MaterialTheme(colorScheme=colors,content=content)
 }
 
-internal enum class Mark { Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, Link, Info, Stop }
+internal enum class Mark { Code, Message, Refresh, Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, Link, Info, Stop }
 @Composable internal fun Glyph(mark:Mark, tint:Color=accent, side:Dp=21.dp){
     Canvas(Modifier.size(side)){
         scale(size.width/24f,pivot=Offset.Zero){
@@ -47,6 +48,15 @@ internal enum class Mark { Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, L
             }
             fun box(x:Float,y:Float,w:Float,h:Float)=drawRoundRect(tint,Offset(x,y),Size(w,h),CornerRadius(2f),style=pen)
             when(mark){
+                Mark.Code->{path(7,6,1,12,7,18);path(17,6,23,12,17,18);path(14,4,10,20)}
+                Mark.Message->{
+                    path(4,17,3,17,3,4,21,4,21,17,10,17,5,21,5,17)
+                    path(8,9,16,9);path(8,12,13,12)
+                }
+                Mark.Refresh->{
+                    drawArc(tint,-46f,292f,false,Offset(4f,4f),Size(16f,16f),style=pen)
+                    path(18,2,18,7,13,7)
+                }
                 Mark.Stop->{
                     drawCircle(tint,9.5f,Offset(12f,12f),style=pen)
                     drawRoundRect(tint,Offset(8.5f,8.5f),Size(7f,7f),CornerRadius(1.4f))
@@ -90,13 +100,10 @@ internal enum class Mark { Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, L
                 drawArc(light.copy(.7f),215f,68f,false,Offset(15f,15f),Size(102f,102f),style=Stroke(1.4f))
                 drawCircle(light,2.6f,Offset(27f,33f))
                 drawCircle(light,2f,Offset(107f,96f))
-                val shield=Path().apply{moveTo(66f,33f);lineTo(94f,44f);lineTo(94f,62f);quadraticTo(94f,87f,66f,100f);quadraticTo(38f,87f,38f,62f);lineTo(38f,44f);close()}
-                drawPath(shield,Brush.linearGradient(listOf(light.copy(.55f),light.copy(.03f)),Offset(40f,34f),Offset(88f,90f)))
-                drawPath(shield,light,style=Stroke(2f,join=StrokeJoin.Round))
-                val pulse=Path().apply{moveTo(46f,65f);lineTo(56f,65f);if(online){lineTo(62f,51f);lineTo(70f,77f);lineTo(76f,65f)};lineTo(86f,65f)}
-                drawPath(pulse,Color.White,style=Stroke(3.1f,cap=StrokeCap.Round,join=StrokeJoin.Round))
             }
         }
+        Image(androidx.compose.ui.res.painterResource(R.drawable.guardian_hero),null,
+            Modifier.align(Alignment.TopEnd).padding(top=24.dp,end=24.dp).size(96.dp))
         Column(Modifier.padding(horizontal=20.dp,vertical=18.dp)){
             Column(Modifier.padding(end=113.dp).heightIn(min=105.dp),verticalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterVertically)){
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -110,9 +117,10 @@ internal enum class Mark { Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, L
                 HorizontalDivider(Modifier.padding(top=11.dp,bottom=13.dp),color=Color.White.copy(.19f))
                 Row(Modifier.fillMaxWidth()){
                     listOf("当前网络" to network,"TCP" to s.optString("probe"),"连接时长" to s.optString("duration")).forEach { (name,value)->
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                            Text(name,fontSize=12.sp,color=pale)
-                            Text(value,fontSize=16.sp,color=Color.White,fontWeight=FontWeight.SemiBold)
+                        Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(3.dp)){
+                            Text(name,fontSize=12.sp,color=pale,textAlign=TextAlign.Center)
+                            Text(value,fontSize=16.sp,color=Color.White,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center)
                         }
                     }
                 }
@@ -138,12 +146,9 @@ internal enum class Mark { Shield, Pulse, Log, Scan, Layers, Copy, Moon, Grid, L
     if(text.isNotBlank()) Text(text,fontSize=13.sp,lineHeight=20.sp,color=color)
 }
 
-@Composable internal fun Setting(name:String,description:String,checked:Boolean,interactive:Boolean,change:(Boolean)->Unit){
+@Composable internal fun Setting(name:String,checked:Boolean,interactive:Boolean,change:(Boolean)->Unit){
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(name,fontSize=15.sp,fontWeight=FontWeight.Medium)
-            Hint(description)
-        }
+        Text(name,Modifier.weight(1f),fontSize=15.sp,fontWeight=FontWeight.Medium)
         Switch(checked,onCheckedChange=change,enabled=interactive)
     }
 }

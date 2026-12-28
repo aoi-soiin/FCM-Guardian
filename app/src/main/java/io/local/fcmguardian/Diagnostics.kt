@@ -49,8 +49,7 @@ internal fun inspectResult(s:JSONObject,network:String):Inspection{
         Button(onClick=action,enabled=enabled){Text(if(running)"检查中" else "开始检查")}
     }){
         if(running) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if(snapshot==null) Hint("只读检查连接、网络限制、冻结记录和系统名单。结果会显示在这里。")
-        else {
+        if(snapshot!=null){
             val rows=snapshot.items
             val fcm=rows.first{it.name=="FCM 连接"}
             Text("FCM ${fcm.value} · 上次检查 ${snapshot.time}",color=tone(fcm.grade),fontWeight=FontWeight.SemiBold)
@@ -94,9 +93,7 @@ internal fun inspectResult(s:JSONObject,network:String):Inspection{
     val app=remember(check){readPath(check)}
     val vpn=remember(night){readPath(night)}
     Panel("网络检测",Mark.Link,action={ Hint("当前网络  $network") }){
-        if(check.isEmpty() && night.isEmpty()){
-            Hint("对比应用与 VPN 路径的域名解析和 TCP 握手。")
-        } else {
+        if(check.isNotEmpty() || night.isNotEmpty()){
             ComparisonRow("最近结果","应用路径","VPN 路径",heading=true)
             HorizontalDivider()
             ComparisonRow("连接",app.status,vpn.status,status=true)
@@ -135,8 +132,7 @@ internal fun inspectResult(s:JSONObject,network:String):Inspection{
     Panel("系统与应用",Mark.Grid,action={
         OutlinedButton(onClick=action,enabled=enabled){Text(if(running)"正在体检…" else "开始应用体检")}
     }){
-        if(report.isBlank()) Hint("按应用查看通知权限、冻结、网络限制和 Doze 豁免。只读检查，不修改名单。")
-        else (if(showAll)sections else sections.take(2)).forEach { section->
+        if(report.isNotBlank()) (if(showAll)sections else sections.take(2)).forEach { section->
             val name=section.substringBefore("  ·  ")
             if(name !in Health.apps.values){Hint(section);return@forEach}
             val exemption=doze[name] ?: s.optString("policy").lines()
@@ -177,7 +173,7 @@ internal fun inspectResult(s:JSONObject,network:String):Inspection{
     }
 }
 
-@Composable internal fun AnalysisPanel(s:JSONObject,records:List<Record>,today:LocalDate){
+@Composable internal fun AnalysisPanel(s:JSONObject,records:List<Record>,today:LocalDate,alarmEvent:String){
     val data=remember(records,today){stats(records,today)}
     var open by rememberSaveable{mutableStateOf(false)}
     Panel("守护分析",Mark.Moon){
@@ -200,15 +196,18 @@ internal fun inspectResult(s:JSONObject,network:String):Inspection{
             }
         }
         HorizontalDivider()
-        Hint("今日 · 按本机保留的守护日志统计")
+        Hint("今日统计")
         DataRow("观察到断开","${data.drops} 次")
         DataRow("自动请求","${data.requests} 次")
         DataRow("观察到恢复","${data.restored} 次")
         DataRow("最长已配对间隔",data.longest?.let{"${it/3600}时 ${it/60%60}分 ${it%60}秒"}?:"暂无完整记录")
-        TextButton(onClick={open=!open}){Text(if(open)"收起分析" else "查看统计依据")}
+        TextButton(onClick={open=!open}){Text(if(open)"收起分析" else "查看分析详情")}
         if(open){
             Hint("每 120 秒检查 TCP，休眠时可能延迟。")
             Hint(s.optString("result"))
+            if(alarmEvent.isNotBlank()) Hint("上次定时 · "+alarmEvent)
+            Hint(s.optString("morning"))
+            Hint(s.optString("lmDetail"))
             Hint(timing.drop(3).joinToString(" · "))
             Hint("只配对守护采样的断开与连接，按恢复日期计算间隔。采样可能遗漏短断线，未配对的连接不算恢复。自动请求数只统计提交记录，恢复不代表请求生效。")
             Hint(s.optString("counter"))
